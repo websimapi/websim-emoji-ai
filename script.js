@@ -4,10 +4,15 @@ const responseContainer = document.getElementById('responseContainer');
 const responseEl = document.getElementById('response');
 const copyHint = document.querySelector('.copy-hint');
 
-const conversationHistory = [{
-    role: "system",
-    content: "You are an emoji bot. Your task is to respond to the user's message using ONLY emojis. Do not use any words, letters, or numbers. Your response should be a sequence of emojis that creatively and accurately represents the user's text. Keep the emoji sequence concise but expressive."
-}];
+const systemPrompt = `You are an emoji bot. Your task is to respond to the user's message using ONLY emojis.
+Respond directly with JSON, following this JSON schema, and no other text.
+{
+  "emojis": "string"
+}
+
+The "emojis" field should be a sequence of emojis that creatively and accurately represents the user's text. Keep the emoji sequence concise but expressive.
+Do not use any words, letters, or numbers in the "emojis" field. Only emojis.
+If the user's input is unclear or cannot be represented by emojis, return an appropriate thinking or questioning emoji like 🤔 or ❓ in the "emojis" field.`;
 
 async function getEmojiResponse() {
     const text = userInput.value.trim();
@@ -20,22 +25,21 @@ async function getEmojiResponse() {
 
     try {
         const userMessage = { role: "user", content: text };
-        
-        // Use a limited history to keep context but not grow indefinitely
-        const messages = [...conversationHistory.slice(-5), userMessage];
 
         const completion = await websim.chat.completions.create({
-            messages: messages,
+            messages: [
+                { role: "system", content: systemPrompt },
+                userMessage
+            ],
+            json: true,
         });
         
-        const emojiResponse = completion.content;
+        const result = JSON.parse(completion.content);
+        const emojiResponse = result.emojis;
+        
         responseEl.textContent = emojiResponse;
         responseEl.classList.remove('placeholder');
         copyHint.classList.add('visible');
-        
-        // Add the latest interaction to history
-        conversationHistory.push(userMessage);
-        conversationHistory.push(completion);
 
     } catch (error) {
         console.error("Error fetching emoji response:", error);
@@ -73,4 +77,3 @@ userInput.addEventListener('keydown', (event) => {
     }
 });
 responseContainer.addEventListener('click', copyToClipboard);
-
